@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام @GTJORR الشامل</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1; --secondary: #a855f7; --accent: #22c55e;
+            --bg: #0f172a; --card: #1e293b; --text: #f1f5f9;
+        }
+        [data-theme="light"] {
+            --bg: #f8fafc; --card: #ffffff; --text: #0f172a;
+        }
+
+        body { font-family: 'Cairo', sans-serif; background: var(--bg); color: var(--text); margin: 0; transition: 0.3s; overflow-x: hidden; position: relative; }
+
+        /* --- العلامة المائية للمطور GTJORR --- */
+        body::before {
+            content: "GTJORR";
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-30deg);
+            font-size: 10vw;
+            font-weight: 900;
+            color: rgba(99, 102, 241, 0.05);
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        /* شاشات الدخول */
+        .auth-overlay { position: fixed; inset: 0; background: linear-gradient(135deg, #4f46e5, #9333ea); z-index: 5000; display: flex; justify-content: center; align-items: center; }
+        .auth-card { background: white; color: #1e293b; padding: 40px; border-radius: 24px; width: 380px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); text-align: center; }
+        .auth-card h2 { margin-bottom: 20px; color: #4f46e5; }
+        input, select { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #e2e8f0; border-radius: 10px; font-family: 'Cairo'; font-size: 14px; box-sizing: border-box; }
+        .btn { padding: 12px 24px; border: none; border-radius: 12px; cursor: pointer; font-weight: bold; transition: 0.2s; font-family: 'Cairo'; }
+        .btn-primary { background: #4f46e5; color: white; width: 100%; }
+        .btn-danger { background: #ef4444; color: white; }
+
+        /* الهيكل الرئيسي */
+        .layout { display: none; grid-template-columns: 360px 1fr; height: 100vh; }
+        .sidebar { background: var(--card); border-left: 1px solid rgba(255,255,255,0.1); padding: 20px; overflow-y: auto; text-align: center; }
+        
+        /* الفاتورة الرسمية */
+        .receipt-container { 
+            background: white; color: #111; padding: 20px; border-radius: 8px; width: 300px; margin: auto;
+            box-shadow: 0 10px 15px rgba(0,0,0,0.1); font-family: 'Courier New', monospace; text-align: right; position: relative;
+        }
+        .stamp { position: absolute; bottom: 50px; left: 10px; border: 3px double #dc2626; color: #dc2626; padding: 5px; border-radius: 50%; transform: rotate(-15deg); font-family: 'Cairo'; opacity: 0.5; font-weight: bold; }
+
+        /* لوحة الإدارة */
+        #adminScreen { display: none; position: fixed; inset: 0; background: var(--bg); z-index: 4000; padding: 30px; }
+        .admin-grid { display: grid; grid-template-columns: 250px 1fr; gap: 30px; height: 90vh; }
+        .admin-menu { background: var(--card); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 10px; border: 1px solid rgba(255,255,255,0.1); }
+        .admin-content { background: var(--card); border-radius: 20px; padding: 30px; overflow-y: auto; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .stat-card { background: linear-gradient(135deg, #6366f1, #a855f7); padding: 20px; border-radius: 15px; color: white; text-align: center; position: relative; }
+        
+        footer { position: fixed; bottom: 0; left: 0; right: 0; padding: 10px; text-align: center; background: var(--card); font-size: 11px; z-index: 1000; }
+
+        @media print { body * { visibility: hidden; } #receipt-print, #receipt-print * { visibility: visible; } #receipt-print { position: fixed; inset: 0; } }
+    </style>
+</head>
+<body data-theme="dark">
+
+<div id="authOverlay" class="auth-overlay">
+    <div class="auth-card" id="loginBox">
+        <h2>تسجيل دخول 🔐</h2>
+        <input type="text" id="logName" placeholder="اسم الموظف">
+        <input type="password" id="logPin" placeholder="الرمز (5 أرقام)" maxlength="5">
+        <button class="btn btn-primary" onclick="login()">دخول للنظام</button>
+        <p style="font-size: 13px; margin-top: 15px; cursor: pointer; color: #4f46e5;" onclick="toggleAuth(false)">إنشاء حساب جديد</p>
+    </div>
+
+    <div class="auth-card" id="regBox" style="display:none;">
+        <h2>إنشاء حساب 📝</h2>
+        <input type="text" id="regName" placeholder="اسم الموظف الجديد">
+        <input type="password" id="regPin" placeholder="رمز سري (5 أرقام)" maxlength="5">
+        <select id="regType">
+            <option value="بقالة / مول">بقالة / مول</option>
+            <option value="إلكترونيات / هواتف">إلكترونيات / هواتف</option>
+            <option value="كمبيوتر / صيانة">كمبيوتر / صيانة</option>
+        </select>
+        <button class="btn btn-primary" onclick="register()">تسجيل وحفظ</button>
+        <p style="font-size: 13px; margin-top: 15px; cursor: pointer; color: #4f46e5;" onclick="toggleAuth(true)">لديك حساب؟ دخول</p>
+    </div>
+</div>
+
+<div id="app" class="layout">
+    <aside class="sidebar">
+        <div id="receipt-print" class="receipt-container">
+            <h3 id="viewStoreName">اسم المحل</h3>
+            <p id="viewStoreLoc" style="font-size: 11px;">الموقع</p>
+            <hr>
+            <div style="font-size: 12px; text-align: right;">
+                رقم الفاتورة: #<span id="r-id">00000</span><br>
+                التاريخ: <span id="r-date"></span><br>
+                الموظف: <span id="r-emp"></span>
+            </div>
+            <hr>
+            <div id="r-items" style="min-height: 120px; font-size: 13px;"></div>
+            <hr>
+            <div id="r-totals" style="font-weight: bold;"></div>
+            <div class="stamp" id="r-stamp">معتمد</div>
+        </div>
+        
+        <div style="margin-top: 20px; display: grid; gap: 10px;">
+            <button class="btn" style="background: #22c55e; color: white;" onclick="window.print()">🖨️ طباعة الفاتورة</button>
+            <button class="btn" style="background: #3b82f6; color: white;" onclick="alert('تم حفظ نسخة رقمية في الأرشيف!')">💾 حفظ في الموقع</button>
+            <button class="btn" style="background: #ef4444; color: white;" onclick="location.reload()">🚪 تسجيل خروج</button>
+        </div>
+    </aside>
+
+    <main style="padding: 40px; overflow-y: auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h1>كاشير المطور @GTJORR</h1>
+            <button class="btn btn-primary" style="width: auto;" onclick="openAdmin()">⚙️ لوحة الإدارة</button>
+        </div>
+
+        <div style="background: var(--card); padding: 30px; border-radius: 20px; margin-top: 30px; border: 1px solid rgba(255,255,255,0.1);">
+            <h3>🏷️ إضافة منتج</h3>
+            <div style="display: grid; grid-template-columns: 2fr 1fr 100px; gap: 15px;">
+                <input type="text" id="pName" placeholder="اسم المنتج">
+                <input type="number" id="pPrice" placeholder="السعر">
+                <button class="btn btn-primary" onclick="addToCart()">إضافة</button>
+            </div>
+        </div>
+
+        <div style="background: var(--card); padding: 30px; border-radius: 20px; margin-top: 20px;">
+            <h3>💰 الحساب</h3>
+            <input type="number" id="pPaid" placeholder="كم دفع الزبون؟" style="font-size: 20px;">
+            <button class="btn" style="background: var(--accent); color: white; width: 100%; font-size: 20px; margin-top: 15px;" onclick="completeSale()">تأكيد البيع ✅</button>
+            <div id="pStatus" style="text-align: center; margin-top: 20px; font-weight: bold;"></div>
+        </div>
+    </main>
+</div>
+
+<div id="adminScreen">
+    <div class="admin-grid">
+        <div class="admin-menu">
+            <h2 style="text-align: center;">إدارة النظام</h2>
+            <button class="btn" onclick="showTab('stats')">📊 الأرباح</button>
+            <button class="btn" onclick="showTab('history')">📜 الفواتير</button>
+            <button class="btn" onclick="showTab('settings')">⚙️ الإعدادات</button>
+            <button class="btn btn-danger" style="margin-top: auto;" onclick="closeAdmin()">إغلاق</button>
+        </div>
+        <div class="admin-content">
+            <div id="tab-stats" class="tab-item">
+                <div class="stat-card">
+                    <p>أرباح اليوم الإجمالية</p>
+                    <h1 id="totalDay">0.00</h1>
+                    <button class="btn btn-danger" style="font-size: 12px; padding: 5px 10px;" onclick="resetSystemData()">⚠️ تصفير كافة المبيعات</button>
+                </div>
+            </div>
+            <div id="tab-history" class="tab-item" style="display:none;"><div id="historyLogs"></div></div>
+            <div id="tab-settings" class="tab-item" style="display:none;">
+                <input type="text" id="sName" placeholder="اسم المحل">
+                <input type="password" id="sAdminPin" placeholder="تغيير كلمة سر الإدارة">
+                <p>السر الحالية: <span id="currentPinView">000</span></p>
+                <button class="btn btn-primary" onclick="saveSets()">حفظ</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer>
+    المطور GTJORR | تواصل تليجرام فقط <br>
+    <span style="color:red;">ملاحظة: الموقع جديد، في حال وجود مشاكل تواصل مع المطور.</span>
+</footer>
+
+<script>
+    let users = JSON.parse(localStorage.getItem('gt_v5_users')) || [];
+    let sales = JSON.parse(localStorage.getItem('gt_v5_sales')) || [];
+    let config = JSON.parse(localStorage.getItem('gt_v5_config')) || { name: 'متجري', loc: 'عمان', adminPin: '000' };
+    let cart = [];
+    let currentUser = null;
+
+    function toggleAuth(l) { document.getElementById('loginBox').style.display=l?'block':'none'; document.getElementById('regBox').style.display=l?'none':'block'; }
+    function register() {
+        const n=document.getElementById('regName').value, p=document.getElementById('regPin').value, t=document.getElementById('regType').value;
+        if(n && p.length===5) { users.push({name:n, pin:p, type:t}); localStorage.setItem('gt_v5_users', JSON.stringify(users)); toggleAuth(true); }
+    }
+    function login() {
+        const n=document.getElementById('logName').value, p=document.getElementById('logPin').value;
+        const u=users.find(x=>x.name===n && x.pin===p);
+        if(u) { currentUser=u; start(); } else alert("خطأ!");
+    }
+    function start() {
+        document.getElementById('authOverlay').style.display='none'; document.getElementById('app').style.display='grid';
+        document.getElementById('viewStoreName').innerText=config.name; document.getElementById('currentPinView').innerText=config.adminPin;
+        document.getElementById('r-emp').innerText=currentUser.name;
+    }
+    function addToCart() {
+        const n=document.getElementById('pName').value, p=parseFloat(document.getElementById('pPrice').value);
+        if(n && p) { cart.push({name:n, price:p}); render(); document.getElementById('pName').value=''; document.getElementById('pPrice').value=''; }
+    }
+    function render() {
+        const a=document.getElementById('r-items'); let t=0; a.innerHTML='';
+        cart.forEach(i=>{ t+=i.price; a.innerHTML+=`<div style="display:flex; justify-content:space-between;"><span>${i.name}</span><span>${i.price.toFixed(2)}</span></div>`; });
+        document.getElementById('r-totals').innerHTML=`<hr>المجموع: ${t.toFixed(2)} د.أ`; return t;
+    }
+    function completeSale() {
+        const t=render(), p=parseFloat(document.getElementById('pPaid').value), s=document.getElementById('pStatus');
+        if(p>=t) {
+            const id=Math.floor(10000+Math.random()*90000);
+            document.getElementById('r-id').innerText=id; document.getElementById('r-date').innerText=new Date().toLocaleString();
+            sales.push({id, items:[...cart], total:t, date:new Date().toLocaleString(), emp:currentUser.name});
+            localStorage.setItem('gt_v5_sales', JSON.stringify(sales));
+            s.style.color="#22c55e"; s.innerText=`تمت العملية! الباقي: ${(p-t).toFixed(2)}`;
+            setTimeout(()=>{ cart=[]; render(); s.innerText=''; }, 3000);
+        } else { s.style.color="red"; s.innerText="المبلغ ناقص!"; }
+    }
+    function openAdmin() { if(prompt("كلمة سر الإدارة:")===config.adminPin) { document.getElementById('adminScreen').style.display='block'; showTab('stats'); } }
+    function closeAdmin() { document.getElementById('adminScreen').style.display='none'; }
+    function showTab(t) {
+        document.querySelectorAll('.tab-item').forEach(x=>x.style.display='none'); document.getElementById('tab-'+t).style.display='block';
+        if(t==='stats') document.getElementById('totalDay').innerText = sales.reduce((a,b)=>a+b.total, 0).toFixed(2);
+        if(t==='history') document.getElementById('historyLogs').innerHTML = sales.slice().reverse().map(s=>`<div style="padding:10px; border-bottom:1,px solid #555;">#${s.id} - ${s.total} د.أ - ${s.date}</div>`).join('');
+    }
+    function saveSets() {
+        config.name=document.getElementById('sName').value || config.name; config.adminPin=document.getElementById('sAdminPin').value || config.adminPin;
+        localStorage.setItem('gt_v5_config', JSON.stringify(config)); location.reload();
+    }
+    // وظيفة تصفير النظام الجديدة
+    function resetSystemData() {
+        if(confirm("تحذير: هل أنت متأكد من حذف كافة المبيعات وتصفير الأرباح؟ لا يمكن التراجع!")) {
+            sales = [];
+            localStorage.setItem('gt_v5_sales', JSON.stringify(sales));
+            alert("تم تصفير النظام بنجاح!");
+            showTab('stats');
+        }
+    }
+</script>
+</body>
+</html>
